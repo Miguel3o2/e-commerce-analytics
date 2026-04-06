@@ -1,0 +1,4 @@
+# kafka/producers/requirements.txt
+confluent-kafka==2.4.0
+faker==25.2.0
+python-dotenv==1.0.1

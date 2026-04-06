@@ -1,0 +1,49 @@
+name: 'ecommerce_analytics'
+version: '1.0.0'
+config-version: 2
+
+profile: 'ecommerce_analytics'
+
+model-paths:     ["models"]
+test-paths:      ["tests"]
+macro-paths:     ["macros"]
+snapshot-paths:  ["snapshots"]
+analysis-paths:  ["analyses"]
+
+target-path:     "target"
+clean-targets:   ["target", "dbt_packages"]
+
+models:
+  ecommerce_analytics:
+    staging:
+      +schema: staging
+      +materialized: view
+      +tags: ["staging"]
+    intermediate:
+      +schema: intermediate
+      +materialized: ephemeral
+      +tags: ["intermediate"]
+    marts:
+      +schema: gold
+      +materialized: table
+      +tags: ["mart"]
+      orders:
+        +tags: ["orders"]
+      customers:
+        +tags: ["customers"]
+      products:
+        +tags: ["products"]
+
+vars:
+  # Lookback window for incremental models
+  lookback_days: 3
+  # Low stock alert threshold
+  low_stock_threshold: 20
+  # Accepted order statuses
+  valid_order_statuses:
+    - placed
+    - confirmed
+    - shipped
+    - delivered
+    - returned
+    - cancelled

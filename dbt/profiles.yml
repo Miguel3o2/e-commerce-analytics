@@ -1,0 +1,23 @@
+ecommerce_analytics:
+  target: prod
+  outputs:
+    dev:
+      type: postgres
+      host: localhost
+      port: 5432
+      user: platform_user
+      password: platform_pass_2024
+      dbname: ecommerce_analytics
+      schema: gold
+      threads: 4
+      keepalives_idle: 0
+    prod:
+      type: postgres
+      host: "{{ env_var('POSTGRES_HOST', 'postgres') }}"
+      port: 5432
+      user: "{{ env_var('POSTGRES_USER') }}"
+      password: "{{ env_var('POSTGRES_PASSWORD') }}"
+      dbname: "{{ env_var('POSTGRES_DB') }}"
+      schema: gold
+      threads: 4
+      keepalives_idle: 0

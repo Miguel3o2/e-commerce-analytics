@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<configuration>
+  <property>
+    <n>dfs.replication</n>
+    <value>2</value>
+  </property>
+  <property>
+    <n>dfs.namenode.name.dir</n>
+    <value>/opt/hadoop/data/namenode</value>
+  </property>
+  <property>
+    <n>dfs.datanode.data.dir</n>
+    <value>/opt/hadoop/data/datanode</value>
+  </property>
+  <property>
+    <n>dfs.namenode.datanode.registration.ip-hostname-check</n>
+    <value>false</value>
+  </property>
+  <property>
+    <n>dfs.permissions.enabled</n>
+    <value>false</value>
+  </property>
+  <property>
+    <n>dfs.webhdfs.enabled</n>
+    <value>true</value>
+  </property>
+</configuration>
