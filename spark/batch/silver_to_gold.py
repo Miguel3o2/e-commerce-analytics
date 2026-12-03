@@ -58,9 +58,6 @@ def get_processing_date() -> str:
     return yesterday.strftime("%Y-%m-%d")
 
 
-# ─────────────────────────────────────────
-# READ CURRENT DIMENSION FROM POSTGRES
-# ─────────────────────────────────────────
 def read_pg_dimension(spark: SparkSession, table: str) -> DataFrame:
     return (
         spark.read.jdbc(url=PG_URL, table=table, properties=PG_PROPS)
@@ -68,9 +65,6 @@ def read_pg_dimension(spark: SparkSession, table: str) -> DataFrame:
     )
 
 
-# ─────────────────────────────────────────
-# SCD TYPE 2 — CUSTOMERS
-# ─────────────────────────────────────────
 def upsert_dim_customers(spark: SparkSession, orders_silver: DataFrame, event_date: str):
     """
     Build/update dim_customers with SCD Type 2.
@@ -80,7 +74,6 @@ def upsert_dim_customers(spark: SparkSession, orders_silver: DataFrame, event_da
     """
     logger.info("Processing dim_customers SCD Type 2 for date=%s", event_date)
 
-    # Extract distinct customers from today's orders
     incoming_customers = (
         orders_silver
         .select(
@@ -93,12 +86,10 @@ def upsert_dim_customers(spark: SparkSession, orders_silver: DataFrame, event_da
         .withColumn("is_current",     F.lit(True))
     )
 
-    # Load current dimension records
     try:
         current_dim = read_pg_dimension(spark, "gold.dim_customers")
         current_dim_keys = current_dim.select("customer_id", "country").alias("curr")
 
-        # Detect changes: customers where country has changed
         changed = (
             incoming_customers.alias("new")
             .join(current_dim_keys, "customer_id", "inner")
@@ -106,13 +97,11 @@ def upsert_dim_customers(spark: SparkSession, orders_silver: DataFrame, event_da
             .select("new.customer_id", "new.country", "new.effective_from")
         )
 
-        # New customers (not in dimension at all)
         new_customers = (
             incoming_customers.alias("new")
             .join(current_dim.select("customer_id"), "customer_id", "left_anti")
         )
 
-        # Combine new + changed into inserts
         inserts = new_customers.union(
             changed
             .withColumn("effective_to", F.lit(None).cast("timestamp"))
@@ -120,7 +109,6 @@ def upsert_dim_customers(spark: SparkSession, orders_silver: DataFrame, event_da
         )
 
     except Exception:
-        # First run — no existing dimension
         inserts = incoming_customers
 
     if inserts.count() > 0:
@@ -135,9 +123,6 @@ def upsert_dim_customers(spark: SparkSession, orders_silver: DataFrame, event_da
         logger.info("dim_customers: no changes detected")
 
 
-# ─────────────────────────────────────────
-# SCD TYPE 2 — PRODUCTS
-# ─────────────────────────────────────────
 def upsert_dim_products(spark: SparkSession, orders_silver: DataFrame, event_date: str):
     """
     Build/update dim_products with SCD Type 2.
@@ -194,13 +179,9 @@ def upsert_dim_products(spark: SparkSession, orders_silver: DataFrame, event_dat
         logger.info("dim_products: no changes detected")
 
 
-# ─────────────────────────────────────────
-# FACT ORDERS
-# ─────────────────────────────────────────
 def load_fact_orders(spark: SparkSession, orders_silver: DataFrame, event_date: str):
     logger.info("Loading fact_orders for date=%s", event_date)
 
-    # Load dimension surrogate keys
     dim_customers = spark.read.jdbc(PG_URL, "gold.dim_customers", properties=PG_PROPS)\
         .filter(F.col("is_current") == True)\
         .select("customer_sk", "customer_id")
@@ -212,7 +193,6 @@ def load_fact_orders(spark: SparkSession, orders_silver: DataFrame, event_date: 
     dim_time = spark.read.jdbc(PG_URL, "gold.dim_time", properties=PG_PROPS)\
         .select("time_sk", "event_date")
 
-    # Join to get surrogate keys
     fact = (
         orders_silver
         .join(dim_customers, "customer_id", "left")
@@ -252,9 +232,6 @@ def load_fact_orders(spark: SparkSession, orders_silver: DataFrame, event_date: 
     logger.info("fact_orders: %d rows loaded for date=%s", row_count, event_date)
 
 
-# ─────────────────────────────────────────
-# FACT USER EVENTS (sample: write top events)
-# ─────────────────────────────────────────
 def load_fact_user_events(spark: SparkSession, event_date: str):
     logger.info("Loading fact_user_events for date=%s", event_date)
 
@@ -312,11 +289,9 @@ def main():
             f"{SILVER_BASE}/orders/event_date={event_date}"
         )
 
-        # Dimensions first (FK dependencies)
         upsert_dim_customers(spark, orders_silver, event_date)
         upsert_dim_products(spark, orders_silver, event_date)
 
-        # Then facts
         load_fact_orders(spark, orders_silver, event_date)
         load_fact_user_events(spark, event_date)
 

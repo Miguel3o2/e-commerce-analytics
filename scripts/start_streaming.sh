@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# =============================================================
-# start_streaming.sh — Submit the Spark Structured Streaming job
-# =============================================================
 set -euo pipefail
 
 echo "Submitting Spark Structured Streaming job — Bronze ingestion..."

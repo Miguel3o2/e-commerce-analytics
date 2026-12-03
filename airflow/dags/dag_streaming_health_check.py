@@ -28,7 +28,7 @@ DEFAULT_ARGS = {
 
 KAFKA_BROKERS = "kafka-1:9092,kafka-2:9093,kafka-3:9094"
 TOPICS        = ["orders_raw", "user_events", "inventory_delta"]
-LAG_THRESHOLD = 100_000   # Alert if consumer group lag exceeds this
+LAG_THRESHOLD = 100_000
 
 
 def check_kafka_topic_activity(**context) -> dict:
@@ -54,7 +54,6 @@ def check_kafka_topic_activity(**context) -> dict:
             partitions = metadata.topics[topic].partitions
             n_partitions = len(partitions)
 
-            # Get high watermark (latest offset) for each partition
             tps = [TopicPartition(topic, pid) for pid in partitions]
             _, high_watermarks = consumer.get_watermark_offsets(tps[0])
 
@@ -71,10 +70,8 @@ def check_kafka_topic_activity(**context) -> dict:
 
     consumer.close()
 
-    # Push to XCom
     context["ti"].xcom_push(key="kafka_health", value=results)
 
-    # Fail task if any topic errored
     errors = [t for t, r in results.items() if r.get("status") == "error"]
     if errors:
         raise RuntimeError(f"Kafka health check failed for topics: {errors}")
@@ -98,8 +95,6 @@ def check_consumer_lag(**context) -> None:
     except Exception as e:
         logger.warning("Could not list consumer groups: %s", e)
 
-    # In a full implementation, compute lag per partition and alert
-    # For now, log a summary
     logger.info("Consumer lag check complete. Threshold: %d", LAG_THRESHOLD)
 
 
@@ -125,7 +120,7 @@ def log_health_summary(**context) -> None:
 with DAG(
     dag_id="streaming_health_check",
     description="Hourly check that Kafka topics and Spark streaming are healthy",
-    schedule_interval="0 * * * *",   # Every hour
+    schedule_interval="0 * * * *",
     start_date=datetime(2025, 1, 1),
     catchup=False,
     default_args=DEFAULT_ARGS,
@@ -143,7 +138,6 @@ with DAG(
         python_callable=check_consumer_lag,
     )
 
-    # Verify HDFS is accessible and Bronze directories exist
     check_hdfs = BashOperator(
         task_id="check_hdfs_bronze_dirs",
         bash_command="""
@@ -157,7 +151,7 @@ with DAG(
     health_summary = PythonOperator(
         task_id="log_health_summary",
         python_callable=log_health_summary,
-        trigger_rule=TriggerRule.ALL_DONE,   # Run even if upstream had warnings
+        trigger_rule=TriggerRule.ALL_DONE,
     )
 
     check_kafka >> check_lag >> check_hdfs >> health_summary

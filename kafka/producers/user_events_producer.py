@@ -47,7 +47,6 @@ EVENT_TYPES = [
     "session_end",
 ]
 
-# Weighted probabilities — page_view and product_view are most common
 EVENT_WEIGHTS = [0.30, 0.25, 0.15, 0.05, 0.05, 0.08, 0.04, 0.03, 0.03, 0.02]
 
 SEARCH_TERMS = [
@@ -62,7 +61,6 @@ PAGE_URLS = [
     "/search", "/sale", "/new-arrivals",
 ]
 
-# Active sessions pool — mimics concurrent sessions
 _sessions: dict[str, dict] = {}
 
 
@@ -79,7 +77,6 @@ def get_or_create_session(customer_id: str) -> dict:
 
 def generate_user_event() -> tuple[str, dict]:
     customer_id = random.choice(CUSTOMER_IDS)
-    # 15% anonymous users
     if random.random() < 0.15:
         customer_id = f"ANON-{uuid.uuid4().hex[:8].upper()}"
 
@@ -115,7 +112,7 @@ def generate_user_event() -> tuple[str, dict]:
         "schema_version":   "1.0",
     }
 
-    return session["session_id"], event   # Partition by session_id
+    return session["session_id"], event
 
 
 def main():

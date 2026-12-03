@@ -45,7 +45,6 @@ def get_processing_date(**context) -> str:
     Uses Airflow logical date (yesterday) for production runs.
     Pushes to XCom so all downstream tasks use the same date.
     """
-    # Airflow logical_date is the DAG run date; process the day before
     logical_date = context["logical_date"]
     processing_date = (logical_date - timedelta(days=1)).strftime("%Y-%m-%d")
     logger.info("Processing date determined: %s", processing_date)
@@ -126,7 +125,7 @@ def log_pipeline_failure(**context) -> None:
 with DAG(
     dag_id="daily_batch_pipeline",
     description="Daily Bronze→Silver→Gold Spark promotion + dbt models and tests",
-    schedule_interval="0 1 * * *",   # 01:00 UTC daily
+    schedule_interval="0 1 * * *",
     start_date=datetime(2025, 1, 1),
     catchup=False,
     default_args=DEFAULT_ARGS,
@@ -135,19 +134,16 @@ with DAG(
     on_failure_callback=log_pipeline_failure,
 ) as dag:
 
-    # ── STEP 0: Determine processing date ────────────────────
     get_date = PythonOperator(
         task_id="get_processing_date",
         python_callable=get_processing_date,
     )
 
-    # ── STEP 1: Log pipeline start ────────────────────────────
     log_start = PythonOperator(
         task_id="log_pipeline_start",
         python_callable=log_pipeline_start,
     )
 
-    # ── STEP 2: Branch — check Bronze data exists ─────────────
     check_bronze = BranchPythonOperator(
         task_id="check_bronze_data_exists",
         python_callable=check_bronze_data_exists,
@@ -161,7 +157,6 @@ with DAG(
         """,
     )
 
-    # ── STEP 3: Spark — Bronze → Silver ──────────────────────
     run_bronze_to_silver = BashOperator(
         task_id="run_bronze_to_silver",
         bash_command="""
@@ -183,7 +178,6 @@ with DAG(
         },
     )
 
-    # ── STEP 4: Spark — Silver → Gold ────────────────────────
     run_silver_to_gold = BashOperator(
         task_id="run_silver_to_gold",
         bash_command="""
@@ -205,7 +199,6 @@ with DAG(
         },
     )
 
-    # ── STEP 5: dbt run — build all mart models ───────────────
     dbt_run = BashOperator(
         task_id="dbt_run_models",
         bash_command="""
@@ -219,7 +212,6 @@ with DAG(
         """,
     )
 
-    # ── STEP 6: dbt test — all 30+ quality tests ─────────────
     dbt_test = BashOperator(
         task_id="dbt_run_tests",
         bash_command="""
@@ -233,7 +225,6 @@ with DAG(
         """,
     )
 
-    # ── STEP 7: Validate Gold row counts ─────────────────────
     validate_gold = PostgresOperator(
         task_id="validate_gold_row_counts",
         postgres_conn_id=POSTGRES_CONN_ID,
@@ -262,14 +253,12 @@ with DAG(
         """,
     )
 
-    # ── STEP 8: Log pipeline complete ────────────────────────
     log_complete = PythonOperator(
         task_id="log_pipeline_complete",
         python_callable=log_pipeline_complete,
         trigger_rule=TriggerRule.ALL_SUCCESS,
     )
 
-    # ── DEPENDENCY GRAPH ──────────────────────────────────────
     get_date >> log_start >> check_bronze
     check_bronze >> no_data_alert
     check_bronze >> run_bronze_to_silver

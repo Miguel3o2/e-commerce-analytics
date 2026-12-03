@@ -51,14 +51,11 @@ def build_spark_session() -> SparkSession:
 def get_processing_date() -> str:
     """Default to yesterday's date for incremental processing."""
     if len(sys.argv) > 1:
-        return sys.argv[1]   # Allow override via CLI arg
+        return sys.argv[1]
     yesterday = datetime.now(timezone.utc) - timedelta(days=1)
     return yesterday.strftime("%Y-%m-%d")
 
 
-# ─────────────────────────────────────────
-# ORDERS: Bronze → Silver
-# ─────────────────────────────────────────
 def clean_orders(spark: SparkSession, event_date: str) -> DataFrame:
     logger.info("Processing orders for date=%s", event_date)
 
@@ -68,10 +65,8 @@ def clean_orders(spark: SparkSession, event_date: str) -> DataFrame:
 
     silver = (
         df
-        # 1. Deduplication on natural business key
         .dropDuplicates(["order_item_id"])
 
-        # 2. Drop rows missing critical fields
         .filter(
             F.col("order_id").isNotNull() &
             F.col("order_item_id").isNotNull() &
@@ -79,22 +74,18 @@ def clean_orders(spark: SparkSession, event_date: str) -> DataFrame:
             F.col("product_id").isNotNull()
         )
 
-        # 3. Accepted values validation
         .filter(F.col("order_status").isin(VALID_ORDER_STATUSES))
         .filter(F.col("payment_method").isin(VALID_PAYMENT_METHODS))
 
-        # 4. Business rule — no negative prices or quantities
         .filter(F.col("unit_price") > 0)
         .filter(F.col("quantity") > 0)
 
-        # 5. Clamp discount to valid range 0–100
         .withColumn("discount_pct",
                     F.when(F.col("discount_pct").isNull(), 0.0)
                     .when(F.col("discount_pct") < 0, 0.0)
                     .when(F.col("discount_pct") > 100, 0.0)
                     .otherwise(F.col("discount_pct")))
 
-        # 6. Recompute revenues from source values (don't trust producer-side math)
         .withColumn("gross_revenue_clean",
                     F.round(F.col("unit_price") * F.col("quantity"), 2))
         .withColumn("net_revenue_clean",
@@ -103,19 +94,16 @@ def clean_orders(spark: SparkSession, event_date: str) -> DataFrame:
                         2
                     ))
 
-        # 7. Standardise strings
         .withColumn("delivery_country", F.upper(F.trim(F.col("delivery_country"))))
         .withColumn("order_status", F.lower(F.trim(F.col("order_status"))))
         .withColumn("payment_method", F.lower(F.trim(F.col("payment_method"))))
         .withColumn("category", F.initcap(F.trim(F.col("category"))))
 
-        # 8. Cast decimals
         .withColumn("unit_price",       F.col("unit_price").cast(DecimalType(12, 2)))
         .withColumn("gross_revenue",    F.col("gross_revenue_clean").cast(DecimalType(14, 2)))
         .withColumn("net_revenue",      F.col("net_revenue_clean").cast(DecimalType(14, 2)))
         .withColumn("discount_pct",     F.col("discount_pct").cast(DecimalType(5, 2)))
 
-        # 9. Select and rename for Silver schema
         .select(
             F.col("event_id"),
             F.col("order_id"),
@@ -145,9 +133,6 @@ def clean_orders(spark: SparkSession, event_date: str) -> DataFrame:
     return silver
 
 
-# ─────────────────────────────────────────
-# USER EVENTS: Bronze → Silver
-# ─────────────────────────────────────────
 def clean_user_events(spark: SparkSession, event_date: str) -> DataFrame:
     logger.info("Processing user_events for date=%s", event_date)
 
@@ -160,12 +145,10 @@ def clean_user_events(spark: SparkSession, event_date: str) -> DataFrame:
         .dropDuplicates(["event_id"])
         .filter(F.col("event_id").isNotNull() & F.col("customer_id").isNotNull())
         .filter(F.col("device_type").isin(VALID_DEVICE_TYPES))
-        # Normalise anonymous customer IDs
         .withColumn("is_anonymous",
                     F.col("customer_id").startswith("ANON-"))
         .withColumn("device_type",  F.lower(F.trim(F.col("device_type"))))
         .withColumn("event_type",   F.lower(F.trim(F.col("event_type"))))
-        # Clean URLs — strip query strings from page_url for grouping
         .withColumn("page_url_clean",
                     F.regexp_replace(F.col("page_url"), r"\?.*$", ""))
         .select(
@@ -183,9 +166,6 @@ def clean_user_events(spark: SparkSession, event_date: str) -> DataFrame:
     return silver
 
 
-# ─────────────────────────────────────────
-# INVENTORY: Bronze → Silver
-# ─────────────────────────────────────────
 def clean_inventory(spark: SparkSession, event_date: str) -> DataFrame:
     logger.info("Processing inventory_delta for date=%s", event_date)
 
@@ -202,10 +182,8 @@ def clean_inventory(spark: SparkSession, event_date: str) -> DataFrame:
         )
         .filter(F.col("movement_type").isin(VALID_MOVEMENT_TYPES))
         .filter(F.col("stock_after") >= 0)
-        # Flag restock events for downstream alerting
         .withColumn("is_restock",
                     F.col("movement_type") == "restock")
-        # Flag low-stock threshold
         .withColumn("low_stock_flag",
                     F.col("stock_after") < 20)
         .withColumn("warehouse_id", F.upper(F.trim(F.col("warehouse_id"))))

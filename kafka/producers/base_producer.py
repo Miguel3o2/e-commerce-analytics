@@ -19,12 +19,12 @@ KAFKA_CONFIG = {
     "bootstrap.servers": os.getenv(
         "KAFKA_BOOTSTRAP_SERVERS", "localhost:29092,localhost:29093,localhost:29094"
     ),
-    "acks": "all",                    # Wait for all ISR replicas
+    "acks": "all",
     "retries": 5,
     "retry.backoff.ms": 500,
     "compression.type": "lz4",
-    "batch.size": 65536,              # 64 KB batch
-    "linger.ms": 10,                  # Wait up to 10ms to fill batch
+    "batch.size": 65536,
+    "linger.ms": 10,
 }
 
 TOPICS = {
@@ -62,7 +62,7 @@ class BaseProducer:
                 value=json.dumps(value).encode("utf-8"),
                 callback=self._delivery_callback,
             )
-            self.producer.poll(0)   # Trigger delivery callbacks without blocking
+            self.producer.poll(0)
         except KafkaException as e:
             self.logger.error("Produce error: %s", e)
             self.failed += 1

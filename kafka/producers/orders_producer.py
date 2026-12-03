@@ -59,7 +59,6 @@ COUNTRIES = ["GB", "DE", "FR", "US", "NL", "SE", "IT", "ES", "PL", "AU"]
 STATUS_FLOW = ["placed", "confirmed", "shipped", "delivered"]
 OCCASIONAL_STATUSES = ["returned", "cancelled"]
 
-# Weights: 80% normal flow, 10% returned, 10% cancelled
 STATUS_WEIGHTS = [0.8, 0.1, 0.1]
 
 
@@ -75,7 +74,6 @@ def generate_order_event() -> tuple[str, dict]:
     gross_revenue = round(unit_price * quantity, 2)
     net_revenue = round(gross_revenue * (1 - discount_pct / 100), 2)
 
-    # Determine order status
     rand = random.random()
     if rand < 0.8:
         status = random.choice(STATUS_FLOW)
@@ -109,7 +107,7 @@ def generate_order_event() -> tuple[str, dict]:
         "schema_version":   "1.0",
     }
 
-    return order_id, event   # Use order_id as partition key
+    return order_id, event
 
 
 def main():
@@ -127,7 +125,6 @@ def main():
             key, event = generate_order_event()
             producer.produce(topic=topic, key=key, value=event)
 
-            # Log progress every 100 messages
             if (producer.sent + producer.failed) % 100 == 0 and producer.sent > 0:
                 producer.stats()
 

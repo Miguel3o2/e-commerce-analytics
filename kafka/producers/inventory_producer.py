@@ -34,7 +34,6 @@ PRODUCTS = [
 MOVEMENT_TYPES = ["sale", "restock", "return", "adjustment", "write_off"]
 MOVEMENT_WEIGHTS = [0.55, 0.20, 0.12, 0.08, 0.05]
 
-# Simulated current stock levels (mutable state)
 _stock_levels: dict[str, int] = {p["id"]: random.randint(50, 500) for p in PRODUCTS}
 
 
@@ -43,7 +42,6 @@ def generate_inventory_event() -> tuple[str, dict]:
     product_id = product["id"]
     movement_type = random.choices(MOVEMENT_TYPES, weights=MOVEMENT_WEIGHTS)[0]
 
-    # Determine quantity delta based on movement type
     if movement_type == "sale":
         quantity_delta = -random.randint(1, 10)
     elif movement_type == "restock":
@@ -52,10 +50,9 @@ def generate_inventory_event() -> tuple[str, dict]:
         quantity_delta = random.randint(1, 5)
     elif movement_type == "adjustment":
         quantity_delta = random.randint(-20, 20)
-    else:  # write_off
+    else:
         quantity_delta = -random.randint(1, 15)
 
-    # Update simulated stock (floor at 0)
     _stock_levels[product_id] = max(0, _stock_levels[product_id] + quantity_delta)
     stock_after = _stock_levels[product_id]
 
@@ -75,7 +72,7 @@ def generate_inventory_event() -> tuple[str, dict]:
         "schema_version":   "1.0",
     }
 
-    return product_id, event   # Partition by product_id
+    return product_id, event
 
 
 def main():

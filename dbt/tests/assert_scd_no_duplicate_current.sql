@@ -1,6 +1,3 @@
--- tests/assert_scd_no_duplicate_current.sql
--- Singular test: each customer_id and product_id should have
--- at most ONE current SCD Type 2 record (is_current = TRUE)
 
 WITH customer_current_count AS (
     SELECT
@@ -30,4 +27,3 @@ UNION ALL
 SELECT 'dim_products' AS dimension, product_id AS entity_id, current_record_count
 FROM product_current_count
 
--- Zero rows = test passes

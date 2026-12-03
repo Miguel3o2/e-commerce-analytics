@@ -109,7 +109,7 @@ def log_scd_stats(**context) -> None:
 with DAG(
     dag_id="scd_expiry_job",
     description="Expire superseded SCD Type 2 records in dim_customers and dim_products",
-    schedule_interval="30 2 * * *",   # 02:30 UTC
+    schedule_interval="30 2 * * *",
     start_date=datetime(2025, 1, 1),
     catchup=False,
     default_args=DEFAULT_ARGS,
@@ -117,7 +117,6 @@ with DAG(
     max_active_runs=1,
 ) as dag:
 
-    # ── EXPIRE dim_customers ──────────────────────────────────
     expire_customers = PostgresOperator(
         task_id="expire_dim_customers",
         postgres_conn_id=POSTGRES_CONN_ID,
@@ -146,7 +145,6 @@ with DAG(
         """,
     )
 
-    # ── EXPIRE dim_products ───────────────────────────────────
     expire_products = PostgresOperator(
         task_id="expire_dim_products",
         postgres_conn_id=POSTGRES_CONN_ID,
@@ -173,13 +171,11 @@ with DAG(
         """,
     )
 
-    # ── VALIDATE SCD INVARIANT ────────────────────────────────
     validate_scd = PythonOperator(
         task_id="validate_scd_integrity",
         python_callable=validate_scd_integrity,
     )
 
-    # ── LOG STATS ─────────────────────────────────────────────
     log_stats = PythonOperator(
         task_id="log_scd_stats",
         python_callable=log_scd_stats,
